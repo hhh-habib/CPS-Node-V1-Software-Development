@@ -1,0 +1,35 @@
+# PlatformIO
+.pio/
+
+# VS Code generated/local files
+.vscode/.browse.c_cpp.db*
+.vscode/c_cpp_properties.json
+.vscode/launch.json
+.vscode/ipch/
+
+# Keep portable extension recommendations
+!.vscode/extensions.json
+
+# Build/generated binaries
+*.bin
+*.elf
+*.map
+*.hex
+
+# Temporary files
+*.log
+*.tmp
+*.bak
+*.old
+tmp/
+temp/
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Local environment/private-key files
+.env
+.env.*
+*.pem
+*.key
