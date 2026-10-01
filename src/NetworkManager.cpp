@@ -1,6 +1,7 @@
 #include "NetworkManager.h"
 
 #include <ESPmDNS.h>
+#include <esp_wifi.h>
 #include "NodeConfig.h"
 
 void NetworkManager::begin() {
@@ -8,10 +9,38 @@ void NetworkManager::begin() {
   WiFi.persistent(false);
   WiFi.mode(WIFI_AP_STA);
   WiFi.setHostname(NodeConfig::HOSTNAME);
-  WiFi.softAP(NodeConfig::AP_SSID, NodeConfig::AP_PASSWORD);
+  const IPAddress apAddress(NodeConfig::AP_IP[0], NodeConfig::AP_IP[1],
+                            NodeConfig::AP_IP[2], NodeConfig::AP_IP[3]);
+  const IPAddress apGateway(NodeConfig::AP_GATEWAY[0], NodeConfig::AP_GATEWAY[1],
+                            NodeConfig::AP_GATEWAY[2], NodeConfig::AP_GATEWAY[3]);
+  const IPAddress apSubnet(NodeConfig::AP_SUBNET[0], NodeConfig::AP_SUBNET[1],
+                           NodeConfig::AP_SUBNET[2], NodeConfig::AP_SUBNET[3]);
+  if (!WiFi.softAPConfig(apAddress, apGateway, apSubnet)) {
+    Serial.println("[Network] ERROR: central Soft AP address configuration failed");
+  }
+  if (!WiFi.softAP(NodeConfig::AP_SSID, NodeConfig::AP_PASSWORD,
+                   NodeConfig::AP_WIFI_CHANNEL)) {
+    Serial.println("[Network] ERROR: central Soft AP startup failed");
+  }
+
+  WiFi.setSleep(false);
+  wifi_ps_type_t sleepMode = WIFI_PS_MIN_MODEM;
+  if (esp_wifi_get_ps(&sleepMode) != ESP_OK || sleepMode != WIFI_PS_NONE) {
+    Serial.println("[Network] ERROR: WiFi sleep disable failed");
+  }
+
+  if (!WiFi.setTxPower(WIFI_POWER_19_5dBm)) {
+    Serial.println("[Network] ERROR: WiFi TX power configuration failed");
+  }
+
+  if (esp_wifi_set_bandwidth(WIFI_IF_AP, WIFI_BW_HT20) != ESP_OK) {
+    Serial.println("[Network] ERROR: Soft AP 20 MHz bandwidth configuration failed");
+  }
+
   if (staConfigured_) beginAssociation();
 
-  Serial.printf("[Network] Soft AP %s at %s\n", NodeConfig::AP_SSID, apIp().c_str());
+  Serial.printf("[Network] Soft AP %s at %s, channel=%u, TX=19.5 dBm, sleep=OFF, bandwidth=20 MHz\n",
+                NodeConfig::AP_SSID, apIp().c_str(), NodeConfig::AP_WIFI_CHANNEL);
 }
 
 void NetworkManager::update() {

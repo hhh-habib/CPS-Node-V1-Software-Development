@@ -2,118 +2,86 @@
 
 ## System role
 
-Node V1 is an embedded application-layer endpoint in a bidirectional Wi-Fi communication system. It is simultaneously an information-source encoder/server and a remote-command receiver/physical actuator controller.
+CPS Node V1 is a fixed environmental sensing and safety endpoint with two independent local wireless paths:
 
 ```text
-INFORMATION SOURCES
-  DHT22 | MQ-2 | Flame | Directional HC-SR04
+DHT22 | MQ-2 | Flame
+          |
+          v
+SensorManager -> SafetyManager -> TelemetryManager
+          |                           |
+          v                           v
+ST7735S local UI              Embedded HTTP/JSON server
+          |                           |
+          +----------- ESP32-S3 ------+
                          |
-                         v
-ACQUISITION / DIGITALIZATION
-  Digital sensor protocol | ADC | GPIO | echo timing
+                  Wi-Fi AP + STA
                          |
-                         v
-ESP32-S3 PROCESSING
-  filtering | validity | freshness | safety | radar association
-                         |
-                         v
-DIGITAL TELEMETRY
-  node ID | sequence | timestamp | structured JSON | metrics
-                         |
-                         v
-EMBEDDED HTTP COMMUNICATION SERVER
-                         |
-                         v
-WI-FI WIRELESS CHANNEL (AP or STA path)
-                         |
-                         v
-REMOTE BROWSER RECEIVER / DASHBOARD
+                  Browser dashboard
+
+Future PIKU 2.1 Rev A <-> nRF24L01+PA+LNA <-> RadioManager
 ```
 
-Reverse direction:
+The nRF24 subsystem currently initializes, configures and listens. It does not transmit periodic placeholder traffic. A peer remains `UNSEEN` until actual PIKU radio packets arrive.
 
-```text
-REMOTE DASHBOARD COMMAND
-  mode | start/pause | left/front/right | measure
-                         |
-                         v
-HTTP POST + APPLICATION ACK
-                         |
-                         v
-WI-FI CHANNEL
-                         |
-                         v
-ESP32-S3 COMMAND RECEIVER / QUEUE
-                         |
-                         v
-RADAR STATE MACHINE + LEDC SERVO GENERATOR
-                         |
-                         v
-PHYSICAL ACTION: SG90 DIRECTIONAL SENSOR HEAD
-```
+## Shared SPI ownership
 
-## Layer boundary
+The ST7735S and nRF24 share one ESP32 hardware SPI object:
 
-### Firmware/application responsibilities
+| Signal | GPIO | Consumers |
+|---|---:|---|
+| MOSI | 11 | TFT and nRF24 |
+| SCK | 12 | TFT and nRF24 |
+| MISO | 13 | nRF24 |
+| TFT CS | 10 | TFT |
+| nRF CE | 14 | nRF24 |
+| nRF CSN | 15 | nRF24 |
 
-- Acquire, filter, validate, timestamp, and package sensor data.
-- Assign node identity and monotonically increasing telemetry sequence.
-- Serve the embedded SPA and JSON API.
-- Parse, validate, count, queue, and acknowledge commands.
-- Report application telemetry age/rate, frames served, Command Accept RTT, node apply latency, Command Applied RTT, command state, and API errors.
-- Report Wi-Fi API observations exposed by the ESP32 stack: RSSI, channel, IP, and association state.
-- Maintain AP+STA recovery and persistent credentials.
-
-### Wi-Fi/lower-layer responsibilities
-
-- 802.11 modulation, coding, framing, retransmission, channel access, and PHY/MAC error handling.
-- RF transport between ESP32-S3 and browser/access point.
-- IP, TCP, and link-layer delivery below the application server.
-
-The firmware does not derive BER, SNR, RF packet loss, or PHY throughput. Sequence intervals not rendered by the browser are labelled **skipped telemetry intervals (browser)**, not packet loss. The link test reports HTTP request round-trip time and failed application requests.
-
-## AP+STA topology
-
-```text
-                         +-------------------------------+
-Phone/Laptop <---Wi-Fi-->| Soft AP: node_v1              |
-direct recovery/control  | IP: normally 192.168.4.1      |
-                         |                               |
-Home AP <-------Wi-Fi--->| STA: saved credentials in NVS |<---LAN---> Browser
-                         | IP: DHCP                      |
-                         +-------------------------------+
-                                      ESP32-S3
-```
-
-The ESP32 stays in `WIFI_AP_STA`. A failed STA association does not remove the local AP path. On a successful STA association it also attempts `node-v1.local` mDNS service publication.
+`DisplayManager::begin()` is the sole owner of `SPI.begin()`. It initializes SCK/MISO/MOSI before `RadioManager::begin()`. RF24 begins on that same `SPI` object and does not create a competing bus-initialization path.
 
 ## Runtime data ownership
 
-- `SensorManager` owns environmental samples and their validity/freshness timestamps.
-- `RadarManager` owns servo direction, current beam angle, latest measurement angle/range, and recent detections. Current `angle` and latest `sample_angle` are intentionally distinct while sweeping.
-- `SafetyManager` alone converts sensor truth into alarm causes.
-- `NetworkManager` owns Wi-Fi credentials and connection/link state.
-- `TelemetryManager` produces the sequenced transmission representation.
-- `CommunicationManager` owns API counters, command acceptance, and acknowledgements.
-- Browser JavaScript renders node truth; it does not duplicate safety thresholds.
+- `SensorManager` owns environmental samples and validity/freshness timestamps.
+- `SafetyManager` alone converts environmental sensor truth into alarm causes.
+- `NetworkManager` owns Wi-Fi credentials and AP/STA connection state.
+- `RadioManager` owns RF24 hardware configuration, receive polling, future bounded transmit, counters, peer observation and last-packet metadata.
+- `TelemetryManager` produces the sequenced JSON representation.
+- `CommunicationManager` owns the HTTP server, service counters and Wi-Fi provisioning routes.
+- Browser JavaScript renders node truth and never duplicates alarm thresholds.
+
+## Failure isolation
+
+A failed RF24 `begin()` performs one diagnostic report and returns. There is no infinite retry, fatal loop or multi-second delay. Environmental acquisition, alarm evaluation, TFT presentation, AP+STA recovery, telemetry and HTTP remain active. Radio status never enters the environmental alarm mask.
+
+## nRF24 baseline
+
+| Setting | Value |
+|---|---|
+| Channel | 76 |
+| SPI clock | 4 MHz |
+| Data rate | 250 kbps |
+| PA level | LOW |
+| Auto acknowledgement | Enabled |
+| CRC | 16 bit |
+| Retry delay/count | 5 / 8 |
+| Node receive address | `NV101` (5 bytes) |
+| PIKU address | `P21RA` (5 bytes) |
+
+The 12-byte versioned `RadioPacket` uses fixed-width fields and has compile-time checks that keep it within the nRF24 32-byte payload limit. Packet exchange is not considered verified until a second radio is tested.
+
+## HTTP and Wi-Fi topology
+
+The ESP32 remains in `WIFI_AP_STA`. A failed STA association does not remove the local SoftAP path. Saved STA credentials remain in NVS and are never returned by the API. The retained local HTTP routes are dashboard HTML/CSS/JS, telemetry, ping, and Wi-Fi scan/connect/disconnect/forget. The radar command endpoint is removed.
 
 ## Timing
 
 | Activity | Nominal timing |
 |---|---:|
-| Browser telemetry polling | 250 ms, with one request in flight at a time |
+| Browser telemetry polling | 250 ms, one request in flight |
 | Node telemetry sequence update | 250 ms (4 Hz) |
-| Fast environment inputs | 100 ms |
+| Fast environmental inputs | 100 ms |
 | DHT22 read | 2500 ms |
-| Radar servo step | 1 degree / 25 ms |
-| Radar sample spacing | >= 70 ms and about 4 degrees |
-| Manual servo settle | 250 ms |
-| HC-SR04 echo timeout | 25 ms |
 | TFT update eligibility | 400 ms |
-| Radar-dot retention | 3500 ms |
+| Radio receive polling | Cooperative main loop |
 
-All schedules are rollover-safe unsigned elapsed-time comparisons. HC-SR04 trigger/echo and servo generation are non-blocking with respect to HTTP servicing.
-
-## Extensibility
-
-The schema starts with `node_id`, and transport, telemetry, acquisition, radar, and safety are separate components. Reserved GPIOs remain unused for future STM32, I2C, camera, audio, or multi-node CPS work. None of those future modules is implemented in this version.
+All schedules use rollover-safe unsigned elapsed-time comparisons. No FreeRTOS tasks, mesh layer, MQTT or continuous radio heartbeat was added.

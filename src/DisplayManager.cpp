@@ -17,7 +17,11 @@ constexpr uint16_t ALARM = ST77XX_RED;
 DisplayManager::DisplayManager() : tft_(PinConfig::TFT_CS, PinConfig::TFT_DC, PinConfig::TFT_RST) {}
 
 void DisplayManager::begin() {
-  SPI.begin(PinConfig::TFT_SCK, PinConfig::TFT_MISO, PinConfig::TFT_MOSI, PinConfig::TFT_CS);
+  pinMode(PinConfig::TFT_CS, OUTPUT);
+  pinMode(PinConfig::NRF_CSN, OUTPUT);
+  digitalWrite(PinConfig::TFT_CS, HIGH);
+  digitalWrite(PinConfig::NRF_CSN, HIGH);
+  SPI.begin(PinConfig::SPI_SCK, PinConfig::SPI_MISO, PinConfig::SPI_MOSI, PinConfig::TFT_CS);
   tft_.initR(INITR_BLACKTAB);
   tft_.setRotation(NodeConfig::TFT_ROTATION);
   tft_.fillScreen(BG);
@@ -26,7 +30,7 @@ void DisplayManager::begin() {
 }
 
 void DisplayManager::update(const SensorSnapshot& sensors,
-                            const RadarSnapshot& radar,
+                            const RadioManager& radio,
                             const SafetyManager& safety,
                             const NetworkManager& network) {
   const uint32_t nowMs = millis();
@@ -48,18 +52,17 @@ void DisplayManager::update(const SensorSnapshot& sensors,
   const String humidity = humidityText(sensors);
   const String gas = sensors.mq2WarmingUp ? String(sensors.gasFiltered) + " WARM" : String(sensors.gasFiltered);
   const String flame = sensors.flameValid ? (sensors.flameDetected ? "DETECTED" : "CLEAR") : "INVALID";
-  const String radarValue = radarText(radar);
   const String wifi = network.staConnected() ? String("STA ") + network.rssi() + "dBm" : "AP ONLY";
-  const String status = String(radar.mode == RadarMode::Continuous ? "CONT A" : "MAN A") + radar.angle + " " +
-                        (radar.running ? radar.direction == RadarDirection::Right ? "L>R" : "R>L" : "PAUSED");
+  const String radioValue = radio.hardwareStateName();
+  const String status = String("PEER ") + radio.peerStateName();
 
   if (temp != lastTemp_) { updateField(32, 22, 45, temp, sensors.temperatureValid ? VALUE : WARN); lastTemp_ = temp; }
   if (humidity != lastHumidity_) { updateField(112, 22, 45, humidity, sensors.humidityValid ? VALUE : WARN); lastHumidity_ = humidity; }
   if (gas != lastGas_) { updateField(55, 40, 102, gas, sensors.mq2WarmingUp ? WARN : VALUE); lastGas_ = gas; }
   if (flame != lastFlame_) { updateField(55, 57, 102, flame, sensors.flameDetected ? ALARM : SAFE); lastFlame_ = flame; }
-  if (radarValue != lastRadar_) { updateField(55, 74, 102, radarValue, radar.distanceValid ? VALUE : WARN); lastRadar_ = radarValue; }
-  if (wifi != lastWifi_) { updateField(55, 91, 102, wifi, network.staConnected() ? SAFE : WARN); lastWifi_ = wifi; }
-  if (status != lastStatus_) { updateField(55, 108, 102, status, SAFE); lastStatus_ = status; }
+  if (wifi != lastWifi_) { updateField(55, 74, 102, wifi, network.staConnected() ? SAFE : WARN); lastWifi_ = wifi; }
+  if (radioValue != lastRadio_) { updateField(55, 91, 102, radioValue, radio.snapshot().initialized ? SAFE : ALARM); lastRadio_ = radioValue; }
+  if (status != lastStatus_) { updateField(55, 108, 102, status, VALUE); lastStatus_ = status; }
 }
 
 void DisplayManager::drawNormalFrame() {
@@ -75,12 +78,12 @@ void DisplayManager::drawNormalFrame() {
   tft_.setTextColor(LABEL, BG);
   tft_.setCursor(4, 40); tft_.print("MQ2 RAW");
   tft_.setCursor(4, 57); tft_.print("FLAME");
-  tft_.setCursor(4, 74); tft_.print("RADAR");
-  tft_.setCursor(4, 91); tft_.print("WIFI");
-  tft_.setCursor(4, 108); tft_.print("MODE");
+  tft_.setCursor(4, 74); tft_.print("WIFI");
+  tft_.setCursor(4, 91); tft_.print("NRF24");
+  tft_.setCursor(4, 108); tft_.print("STATUS");
   frameDrawn_ = true;
   alarmScreen_ = false;
-  lastTemp_ = lastHumidity_ = lastGas_ = lastFlame_ = lastRadar_ = lastWifi_ = lastStatus_ = "";
+  lastTemp_ = lastHumidity_ = lastGas_ = lastFlame_ = lastRadio_ = lastWifi_ = lastStatus_ = "";
 }
 
 void DisplayManager::drawAlarmScreen(const String& causes) {
@@ -135,9 +138,4 @@ String DisplayManager::temperatureText(const SensorSnapshot& sensors) {
 String DisplayManager::humidityText(const SensorSnapshot& sensors) {
   if (isnan(sensors.humidityPct)) return "--%";
   return String(sensors.humidityPct, 0) + "%" + (sensors.humidityValid ? "" : "*");
-}
-
-String DisplayManager::radarText(const RadarSnapshot& radar) {
-  return String("S") + radar.sampleAngle + " " +
-         (radar.distanceValid ? String(radar.distanceCm, 0) + "cm" : "---");
 }

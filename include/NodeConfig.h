@@ -3,12 +3,18 @@
 #include <Arduino.h>
 
 namespace NodeConfig {
-constexpr char NODE_ID[] = "NODE-V1";
-constexpr char NODE_NAME[] = "Wireless Telemetry & Command Node";
-constexpr char FIRMWARE_VERSION[] = "1.0.0";
+constexpr char NODE_ID[] = "NODE_V1";
+constexpr char NODE_NAME[] = "CPS Node V1";
+constexpr char NODE_ROLE[] = "fixed_environment_rf_node";
+constexpr char TELEMETRY_SCHEMA_VERSION[] = "1.1.0";
+constexpr char FIRMWARE_VERSION[] = "1.1.0";
 
-constexpr char AP_SSID[] = "node_v1";
+constexpr char AP_SSID[] = "IUB-IRCPS";
 constexpr char AP_PASSWORD[] = "piku1234";
+constexpr uint8_t AP_IP[4] = {192, 168, 10, 1};
+constexpr uint8_t AP_GATEWAY[4] = {192, 168, 10, 1};
+constexpr uint8_t AP_SUBNET[4] = {255, 255, 255, 0};
+constexpr uint8_t AP_WIFI_CHANNEL = 1;
 constexpr char HOSTNAME[] = "node-v1";
 constexpr uint32_t WIFI_RETRY_INTERVAL_MS = 15000;
 
@@ -27,25 +33,14 @@ constexpr uint32_t TEMPERATURE_DEBOUNCE_MS = 1000;
 constexpr uint32_t FLAME_DEBOUNCE_MS = 100;
 constexpr uint32_t ALARM_CLEAR_DEBOUNCE_MS = 500;
 
-constexpr uint16_t SERVO_LEFT_US = 700;
-constexpr uint16_t SERVO_FRONT_US = 1500;
-constexpr uint16_t SERVO_RIGHT_US = 2300;
-constexpr uint8_t SERVO_LEDC_CHANNEL = 0;
-constexpr uint8_t SERVO_LEDC_RESOLUTION_BITS = 14;
-constexpr uint16_t SERVO_FREQUENCY_HZ = 50;
-constexpr float SERVO_FREQUENCY_TOLERANCE_HZ = 1.0f;
-constexpr uint32_t RADAR_STEP_INTERVAL_MS = 25;
-constexpr uint8_t RADAR_STEP_DEGREES = 1;
-constexpr uint8_t RADAR_SAMPLE_ANGLE_STEP = 4;
-constexpr uint32_t RADAR_MANUAL_SETTLE_MS = 250;
-constexpr uint32_t RADAR_MANUAL_SAMPLE_INTERVAL_MS = 250;
-constexpr uint32_t ULTRASONIC_MIN_INTERVAL_MS = 70;
-constexpr uint32_t ULTRASONIC_ECHO_TIMEOUT_US = 25000;
-constexpr float RADAR_MIN_DISTANCE_CM = 2.0f;
-constexpr float RADAR_MAX_DISTANCE_CM = 150.0f;
-constexpr uint32_t RADAR_DOT_PERSISTENCE_MS = 3500;
-// At roughly 10 valid samples/s, 40 entries preserve the full 3.5 s display window.
-constexpr size_t RADAR_DETECTION_CAPACITY = 40;
+constexpr uint8_t NRF_CHANNEL = 76;
+constexpr uint32_t NRF_SPI_SPEED_HZ = 4000000;
+constexpr uint8_t NRF_RETRY_DELAY = 5;
+constexpr uint8_t NRF_RETRY_COUNT = 8;
+constexpr uint32_t NRF_PEER_STALE_MS = 5000;
+constexpr uint8_t NRF_PROTOCOL_VERSION = 1;
+constexpr uint8_t NRF_NODE_ADDRESS[5] = {'N', 'V', '1', '0', '1'};
+constexpr uint8_t NRF_PIKU_ADDRESS[5] = {'P', '2', '1', 'R', 'A'};
 
 constexpr uint32_t TELEMETRY_INTERVAL_MS = 250;
 constexpr uint32_t DISPLAY_INTERVAL_MS = 400;

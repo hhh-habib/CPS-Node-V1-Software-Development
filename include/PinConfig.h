@@ -8,13 +8,12 @@ constexpr int FLAME_DIGITAL = 6;
 constexpr int TFT_RST = 8;
 constexpr int TFT_DC = 9;
 constexpr int TFT_CS = 10;
-constexpr int TFT_MOSI = 11;
-constexpr int TFT_SCK = 12;
-constexpr int TFT_MISO = -1;
+constexpr int SPI_MOSI = 11;
+constexpr int SPI_SCK = 12;
+constexpr int SPI_MISO = 13;
 
-constexpr int ULTRASONIC_TRIG = 14;
-constexpr int ULTRASONIC_ECHO = 15;
-constexpr int SERVO = 16;
+constexpr int NRF_CE = 14;
+constexpr int NRF_CSN = 15;
 
-// GPIO1/2, 7, 13, 17-21 and the remaining expansion pins stay unassigned.
+// GPIO1/2, 7, 16-21 and the remaining expansion pins stay unassigned.
 }

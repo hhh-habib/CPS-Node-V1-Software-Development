@@ -1,14 +1,14 @@
 # CPS Node V1 Software Development
 
-**ESP32-S3 Firmware, Embedded HTTP/JSON Communication Stack, Telemetry, Safety, and Browser Control**
+**ESP32-S3 Firmware, Environmental Safety, Wi-Fi + nRF24 Communication, and Browser Telemetry**
 
-This private repository contains the production PlatformIO/Arduino firmware and software-engineering documentation for CPS Node V1. It covers ESP32-S3 sensor acquisition, centralized safety state, radar and directional-head control, AP+STA networking, HTTP/JSON communication, telemetry generation, command handling and acknowledgement, the embedded browser dashboard, TFT presentation, and supporting architecture and audit documentation.
+This private repository contains the production PlatformIO/Arduino firmware and software-engineering documentation for CPS Node V1. It covers ESP32-S3 environmental acquisition, centralized safety state, AP+STA networking, nRF24 communication readiness, HTTP/JSON telemetry, the embedded browser dashboard, TFT presentation, and supporting architecture documentation.
 
-This project is a bidirectional wireless digital telemetry and command communication system built around an ESP32-S3 N16R8. It acquires physical information from a DHT22, MQ-2, flame sensor, and directional HC-SR04; packages that information as structured application-layer telemetry; serves it across Wi-Fi to an offline browser dashboard; and accepts reverse-channel commands for an SG90-mounted ultrasonic observation head.
+Firmware 1.1.0 reforms the node as a fixed environmental CPS sensing, safety, and dual-wireless communication endpoint. It acquires DHT22, MQ-2, and flame information, serves structured telemetry over Wi-Fi, and initializes an nRF24L01+PA+LNA receive path for future PIKU 2.1 Rev A integration.
 
-The communication subsystem is a central project contribution. The firmware does not claim to implement Wi-Fi modulation, coding, BER measurement, RF packet-loss measurement, or SNR measurement. Those responsibilities belong to lower wireless layers. The firmware measures application-layer sequence, freshness, service count, command acknowledgement, HTTP errors, Command Accept RTT, node apply latency, Command Applied RTT, Wi-Fi RSSI/channel, and AP/STA state.
+The firmware reports application-layer sequence, freshness, HTTP service/error counts, Wi-Fi RSSI/channel and AP/STA state, plus explicit nRF24 hardware/listener/counter/peer state. It does not claim Wi-Fi BER/SNR or verified nRF24 peer exchange before a second radio is tested.
 
-The authoritative physical baseline is [FINAL_HARDWARE_VALIDATION.md](FINAL_HARDWARE_VALIDATION.md). It overrides older migration notes and source comments.
+The prior integrated hardware baseline is [FINAL_HARDWARE_VALIDATION.md](FINAL_HARDWARE_VALIDATION.md). The authorized September 8 hardware change and current production pin map are recorded in [docs/NODE_V1_NRF24_UPGRADE.md](docs/NODE_V1_NRF24_UPGRADE.md); historical bring-up evidence remains unchanged.
 
 ## Companion Physical Development Repository
 
@@ -20,8 +20,7 @@ The public [CPS Node V1 Physical Development repository](https://github.com/hhh-
 - DHT22 temperature/humidity sensor
 - MQ-2 analog gas/smoke sensor (raw ADC only; no ppm claim)
 - Active-low digital flame sensor
-- HC-SR04 through the validated echo voltage divider
-- SG90 with verified 700/1500/2300 us left/front/right calibration
+- nRF24L01+PA+LNA SMA transceiver on a regulated breakout adapter
 - ST7735S 128x160 TFT, `INITR_BLACKTAB`, rotation 3
 
 ### GPIO summary
@@ -34,36 +33,34 @@ The public [CPS Node V1 Physical Development repository](https://github.com/hhh-
 | 8 | ST7735S reset |
 | 9 | ST7735S D/C |
 | 10 | ST7735S chip select |
-| 11 | ST7735S MOSI |
-| 12 | ST7735S SCK |
-| 14 | HC-SR04 trigger |
-| 15 | HC-SR04 echo through divider |
-| 16 | SG90 signal |
+| 11 | Shared SPI MOSI: ST7735S + nRF24 |
+| 12 | Shared SPI SCK: ST7735S + nRF24 |
+| 13 | Shared SPI MISO: nRF24 |
+| 14 | nRF24 CE |
+| 15 | nRF24 CSN |
+| 16 | Free / reserved |
 
-GPIO 1/2, 7, 13, 17-21, 35-37, and other expansion pins remain reserved as defined by the hardware-validation document.
+GPIO 1/2, 7, 16-21, 35-37, and other expansion pins remain free or reserved as documented.
 
 ## Firmware architecture
 
 - `NodeConfig`: node identity, timing, calibration, safety thresholds, and Wi-Fi constants.
-- `PinConfig`: the frozen ESP32-S3 GPIO map.
+- `PinConfig`: the current ESP32-S3 GPIO map.
 - `SensorManager`: scheduled DHT22, filtered MQ-2 raw ADC, flame acquisition, validity, and freshness.
-- `ServoScanner`: validated 50 Hz, 14-bit hardware LEDC servo waveform with calibrated pulse mapping and explicit readiness state.
-- `RadarManager`: smooth sweep state machine, interrupt-assisted non-blocking HC-SR04 capture, manual positioning, and recent detections.
+- `RadioManager`: fail-safe RF24 initialization on the display-owned SPI bus, bounded receive polling, future transmit support, counters, health and peer state.
 - `SafetyManager`: single source of truth for flame, high-gas, and high-temperature alarms.
 - `NetworkManager`: persistent NVS credentials, always-on Soft AP, STA reconnection, scanning, RSSI/channel, and mDNS.
 - `TelemetryManager`: sequenced compact JSON telemetry and freshness/system/link fields.
-- `CommunicationManager`: lightweight HTTP API, command queue/ACK, counters, and error accounting.
-- `WebDashboard` / `WebDashboardAssets`: self-contained offline single-page receiver/control UI.
+- `CommunicationManager`: lightweight HTTP telemetry/ping and Wi-Fi provisioning APIs with counters and error accounting.
+- `WebDashboard` / `WebDashboardAssets`: self-contained offline telemetry and provisioning UI.
 - `DisplayManager`: local ST7735S UI with cached partial redraws and alarm override.
 - `main.cpp`: cooperative scheduling and module orchestration only.
 
-No motor, drivetrain, navigation, obstacle-avoidance, IR obstacle, or robot movement logic remains. HC-SR04 data is observation-only and never enters alarm evaluation.
+No motor, drivetrain, navigation, radar, ultrasonic, servo, obstacle-avoidance, or robot movement logic remains.
 
 ## Scheduling and responsiveness
 
-The main loop is cooperative and has no multi-second operation. DHT22 reads occur every 2.5 s, fast environmental inputs every 100 ms, telemetry frames every 250 ms, TFT updates every 400 ms, and the radar servo steps by 1 degree every 25 ms. Each HC-SR04 measurement generates its LOW/HIGH/LOW trigger waveform directly with deterministic 3 us and 10 us delays (about 13 us total); echo capture and timeout remain interrupt-assisted and non-blocking. The firmware does not call `pulseIn()`.
-
-The SG90 receives a continuous hardware-timed 50 Hz waveform. Logical 0/90/180 degrees map to the verified 700/1500/2300 us pulse widths. Continuous mode samples approximately every four degrees while respecting a 70 ms minimum ultrasonic interval. If LEDC initialization or frequency validation fails, movement remains stationary, movement commands are rejected, and telemetry reports `servo_ready: false`.
+The main loop remains cooperative and has no multi-second operation. DHT22 reads occur every 2.5 s, fast environmental inputs every 100 ms, telemetry frames every 250 ms, and TFT updates every 400 ms. Radio receive work is bounded to four payloads per loop pass so HTTP, safety and display service cannot be starved by a busy RF link.
 
 ## Networking workflow
 
@@ -81,18 +78,12 @@ The SG90 receives a continuous hardware-timed 50 Hz waveform. Logical 0/90/180 d
 
 ## Dashboard
 
-- **Overview**: concise environment, radar, alarm, uptime, RSSI, sequence, and bidirectional path summary.
+- **Overview**: concise environment, nRF24 hardware/peer state, alarm, uptime, RSSI, sequence, and dual-wireless path summary.
 - **Environment**: validity/freshness, thresholds, MQ-2 raw/filtered values, temperature, humidity, and flame.
-- **Radar**: 150 cm semicircle, 50/100/150 cm rings, current beam, recent fading measurements, mode controls, and manual left/front/right/scan commands.
+- **Communication**: AP/STA details and nRF24 hardware, listener, configuration, counters, peer state, and last-packet metadata.
 - **System**: node memory/build data, AP/STA details, Wi-Fi provisioning, copyable addresses, application-layer metrics, and a 10-sample ping link test.
 
 The sticky red alarm banner is driven only by server-provided `SafetyManager` state. Browser sound uses Web Audio, requires user activation, and can be muted without hiding visual warnings.
-
-## Radar modes
-
-**Continuous:** smooth left-to-right and right-to-left motion across logical 0-180 degrees. Telemetry distinguishes `angle` (the current moving beam/servo angle) from `sample_angle` (the angle associated with the latest completed distance). Valid 2-150 cm measurements are stored in a 40-entry ring and exposed for 3.5 seconds. The dashboard plots those recent measurements by polar geometry. They are not object identities or tracks.
-
-**Manual:** switching mode immediately stops continuous sweep. `LOOK_LEFT`, `LOOK_FRONT`, and `LOOK_RIGHT` move to the calibrated positions, wait 250 ms for mechanical settling, and then measure. `RADAR_SCAN` measures at the current manual angle.
 
 ## Alarm thresholds
 

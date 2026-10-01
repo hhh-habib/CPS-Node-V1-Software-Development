@@ -2,7 +2,7 @@
 
 #include <Adafruit_ST7735.h>
 #include "NetworkManager.h"
-#include "RadarManager.h"
+#include "RadioManager.h"
 #include "SafetyManager.h"
 #include "SensorManager.h"
 
@@ -11,7 +11,7 @@ class DisplayManager {
   DisplayManager();
   void begin();
   void update(const SensorSnapshot& sensors,
-              const RadarSnapshot& radar,
+              const RadioManager& radio,
               const SafetyManager& safety,
               const NetworkManager& network);
 
@@ -24,7 +24,7 @@ class DisplayManager {
   String lastHumidity_;
   String lastGas_;
   String lastFlame_;
-  String lastRadar_;
+  String lastRadio_;
   String lastWifi_;
   String lastStatus_;
 
@@ -35,5 +35,4 @@ class DisplayManager {
   void drawHumidityIcon(int16_t x, int16_t y);
   static String temperatureText(const SensorSnapshot& sensors);
   static String humidityText(const SensorSnapshot& sensors);
-  static String radarText(const RadarSnapshot& radar);
 };
