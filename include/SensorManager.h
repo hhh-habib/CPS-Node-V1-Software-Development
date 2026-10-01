@@ -27,6 +27,8 @@ class SensorManager {
   SensorManager();
   void begin();
   void update();
+  void updateFast();
+  void updateBackground();
   const SensorSnapshot& snapshot() const;
 
  private:

@@ -19,6 +19,8 @@ class DisplayManager {
   Adafruit_ST7735 tft_;
   bool frameDrawn_ = false;
   bool alarmScreen_ = false;
+  bool networkPage_ = false;
+  uint32_t lastPageChangeMs_ = 0;
   uint32_t lastUpdateMs_ = 0;
   String lastTemp_;
   String lastHumidity_;
@@ -27,8 +29,13 @@ class DisplayManager {
   String lastRadio_;
   String lastWifi_;
   String lastStatus_;
+  String lastNetwork_[7];
 
   void drawNormalFrame();
+  void drawNetworkFrame();
+  void updateNetworkPage(const RadioManager& radio, const NetworkManager& network);
+  void updateNetworkField(uint8_t index, int16_t y, const String& value,
+                          uint16_t color, bool twoLines = false);
   void drawAlarmScreen(const String& causes);
   void updateField(int16_t x, int16_t y, int16_t width, const String& value, uint16_t color);
   void drawTemperatureIcon(int16_t x, int16_t y);

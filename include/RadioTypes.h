@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include <stddef.h>
 
 enum class RadioPacketType : uint8_t {
   Unknown = 0,
@@ -28,6 +29,9 @@ struct __attribute__((packed)) RadioPacket {
 };
 
 static_assert(sizeof(RadioPacket) == 12, "RadioPacket layout changed");
+static_assert(offsetof(RadioPacket, sequence) == 4, "RadioPacket sequence offset changed");
+static_assert(offsetof(RadioPacket, alarmMask) == 6, "RadioPacket payload offset changed");
+static_assert(offsetof(RadioPacket, uptimeMs) == 8, "RadioPacket uptime offset changed");
 static_assert(sizeof(RadioPacket) <= 32, "nRF24 payload exceeds 32 bytes");
 
 struct RadioSnapshot {
@@ -42,6 +46,15 @@ struct RadioSnapshot {
   uint32_t lastTxMs = 0;
   bool peerEverSeen = false;
   uint32_t lastPeerSeenMs = 0;
+  bool heartbeatEverSeen = false;
+  uint32_t lastHeartbeatMs = 0;
+  uint32_t initAttempts = 0;
+  uint32_t initFailures = 0;
+  uint32_t consecutiveInitFailures = 0;
+  uint32_t recoveries = 0;
+  uint32_t hardwareErrors = 0;
+  uint32_t invalidRxPackets = 0;
+  uint32_t lastInitAttemptMs = 0;
   uint8_t lastPacketType = static_cast<uint8_t>(RadioPacketType::Unknown);
   uint8_t lastSourceNode = static_cast<uint8_t>(RadioNode::Unknown);
 };

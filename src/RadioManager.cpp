@@ -1,6 +1,7 @@
 #include "RadioManager.h"
 
 #include <SPI.h>
+#include <string.h>
 #include "NodeConfig.h"
 #include "PinConfig.h"
 
@@ -10,29 +11,32 @@ RadioManager::RadioManager()
 }
 
 bool RadioManager::begin() {
+  return initializeRadio();
+}
+
+bool RadioManager::initializeRadio() {
+  ++snapshot_.initAttempts;
+  snapshot_.lastInitAttemptMs = millis();
   snapshot_.initialized = false;
   snapshot_.chipDetected = false;
   snapshot_.listening = false;
+  // Cooperative loop only: display transactions have finished before we enter.
+  digitalWrite(PinConfig::TFT_CS, HIGH);
+  digitalWrite(PinConfig::NRF_CSN, HIGH);
+  digitalWrite(PinConfig::NRF_CE, LOW);
 
   // DisplayManager owns SPI.begin(); this radio joins that initialized bus.
-  if (!radio_.begin(&SPI)) {
-    Serial.println("[Radio] ERROR: nRF24 not detected; node services will continue");
-    Serial.printf("[Radio] Diagnostic: CE=%d CSN=%d SPI=%luHz\n",
-                  PinConfig::NRF_CE, PinConfig::NRF_CSN,
-                  static_cast<unsigned long>(NodeConfig::NRF_SPI_SPEED_HZ));
-    radio_.printPrettyDetails();
-    return false;
-  }
-
-  snapshot_.chipDetected = radio_.isChipConnected();
-  if (!snapshot_.chipDetected) {
-    Serial.println("[Radio] ERROR: RF24 begin returned but chip check failed; node services will continue");
+  // RF24 has bounded internal settling delays; there is no application wait loop.
+  if (!radio_.begin(&SPI) || !radio_.isChipConnected()) {
+    ++snapshot_.initFailures;
+    ++snapshot_.consecutiveInitFailures;
+    markUnavailable("CHIP_NOT_DETECTED");
     return false;
   }
 
   radio_.setAddressWidth(5);
   radio_.setChannel(NodeConfig::NRF_CHANNEL);
-  radio_.setDataRate(RF24_250KBPS);
+  const bool rateSet = radio_.setDataRate(RF24_250KBPS);
   radio_.setPALevel(RF24_PA_LOW);
   radio_.setAutoAck(true);
   radio_.setCRCLength(RF24_CRC_16);
@@ -40,31 +44,60 @@ bool RadioManager::begin() {
   radio_.enableDynamicPayloads();
   radio_.openWritingPipe(NodeConfig::NRF_PIKU_ADDRESS);
   radio_.openReadingPipe(1, NodeConfig::NRF_NODE_ADDRESS);
+  if (!rateSet || !radio_.isChipConnected() ||
+      radio_.getChannel() != NodeConfig::NRF_CHANNEL ||
+      radio_.getDataRate() != RF24_250KBPS || radio_.getCRCLength() != RF24_CRC_16) {
+    ++snapshot_.initFailures;
+    ++snapshot_.consecutiveInitFailures;
+    markUnavailable("CONFIG_CHECK_FAILED");
+    return false;
+  }
   radio_.startListening();
 
+  if (snapshot_.initAttempts > 1) ++snapshot_.recoveries;
+  snapshot_.consecutiveInitFailures = 0;
+  snapshot_.chipDetected = true;
   snapshot_.initialized = true;
   snapshot_.listening = true;
+  lastError_ = "NONE";
+  lastHealthCheckMs_ = millis();
   Serial.printf("[Radio] READY: channel=%u rate=%s PA=%s listening=YES\n",
                 snapshot_.channel, dataRateName(), paLevelName());
   return true;
 }
 
 void RadioManager::update() {
-  if (!snapshot_.initialized) return;
+  const uint32_t nowMs = millis();
+  if (!snapshot_.initialized) {
+    if (nowMs - snapshot_.lastInitAttemptMs >= NodeConfig::NRF_INIT_RETRY_INTERVAL_MS) {
+      initializeRadio();
+    }
+    return;
+  }
+  if (nowMs - lastHealthCheckMs_ >= NodeConfig::NRF_HEALTH_INTERVAL_MS) {
+    lastHealthCheckMs_ = nowMs;
+    if (!radio_.isChipConnected() || radio_.getChannel() != NodeConfig::NRF_CHANNEL ||
+        radio_.getDataRate() != RF24_250KBPS || radio_.getCRCLength() != RF24_CRC_16) {
+      ++snapshot_.hardwareErrors;
+      snapshot_.lastInitAttemptMs = nowMs; // Pace recovery after detected loss too.
+      markUnavailable("HARDWARE_LOST");
+      return;
+    }
+  }
 
   uint8_t pipe = 0;
   uint8_t packetsProcessed = 0;
   while (packetsProcessed < 4 && radio_.available(&pipe)) {
+    ++packetsProcessed; // Invalid FIFO entries consume the same bounded budget.
     const uint8_t length = radio_.getDynamicPayloadSize();
     if (length == 0 || length > 32) {
       radio_.flush_rx();
-      Serial.printf("[Radio] Dropped invalid payload length: %u\n", length);
-      continue;
+      ++snapshot_.invalidRxPackets;
+      break;
     }
 
     uint8_t payload[32] = {};
     radio_.read(payload, length);
-    ++packetsProcessed;
     ++snapshot_.rxPackets;
     snapshot_.lastRxMs = millis();
     recordPacketMetadata(payload, length);
@@ -96,6 +129,7 @@ const char* RadioManager::hardwareStateName() const {
 
 const char* RadioManager::peerStateName() const {
   if (!snapshot_.peerEverSeen) return "UNSEEN";
+  if (!snapshot_.initialized) return "STALE";
   return millis() - snapshot_.lastPeerSeenMs <= NodeConfig::NRF_PEER_STALE_MS ? "ONLINE" : "STALE";
 }
 
@@ -121,11 +155,39 @@ const char* RadioManager::lastSourceName() const {
 }
 
 void RadioManager::recordPacketMetadata(const uint8_t* payload, uint8_t length) {
-  if (length < 3 || payload[0] != NodeConfig::NRF_PROTOCOL_VERSION) return;
+  if (length != sizeof(RadioPacket) || payload[0] != NodeConfig::NRF_PROTOCOL_VERSION ||
+      payload[1] < static_cast<uint8_t>(RadioPacketType::Heartbeat) ||
+      payload[1] > static_cast<uint8_t>(RadioPacketType::Acknowledgement)) {
+    ++snapshot_.invalidRxPackets;
+    return;
+  }
   snapshot_.lastPacketType = payload[1];
   snapshot_.lastSourceNode = payload[2];
-  if (payload[2] == static_cast<uint8_t>(RadioNode::Piku21RevA)) {
+  if (payload[2] == static_cast<uint8_t>(RadioNode::Piku21RevA) &&
+      (payload[1] == static_cast<uint8_t>(RadioPacketType::Heartbeat) ||
+       payload[1] == static_cast<uint8_t>(RadioPacketType::Status))) {
     snapshot_.peerEverSeen = true;
     snapshot_.lastPeerSeenMs = snapshot_.lastRxMs;
+    if (payload[1] == static_cast<uint8_t>(RadioPacketType::Heartbeat)) {
+      snapshot_.heartbeatEverSeen = true;
+      snapshot_.lastHeartbeatMs = snapshot_.lastRxMs;
+    }
   }
+}
+
+const char* RadioManager::lastError() const { return lastError_; }
+
+void RadioManager::markUnavailable(const char* reason) {
+  // Report transitions, then only once per minute for persistent boot failures.
+  if (strcmp(lastError_, reason) != 0 || snapshot_.consecutiveInitFailures % 12 == 0) {
+    Serial.printf("[Radio] ERROR: %s CE=%d CSN=%d attempts=%lu; services continue\n",
+                  reason, PinConfig::NRF_CE, PinConfig::NRF_CSN,
+                  static_cast<unsigned long>(snapshot_.initAttempts));
+  }
+  lastError_ = reason;
+  snapshot_.initialized = false;
+  snapshot_.chipDetected = false;
+  snapshot_.listening = false;
+  digitalWrite(PinConfig::NRF_CE, LOW);
+  digitalWrite(PinConfig::NRF_CSN, HIGH);
 }

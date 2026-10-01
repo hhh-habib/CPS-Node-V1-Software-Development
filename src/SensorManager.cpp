@@ -15,10 +15,19 @@ void SensorManager::begin() {
 }
 
 void SensorManager::update() {
+  updateFast();
+  updateBackground();
+}
+
+void SensorManager::updateFast() {
   const uint32_t nowMs = millis();
   if (lastFastReadMs_ == 0 || nowMs - lastFastReadMs_ >= NodeConfig::FAST_SENSOR_INTERVAL_MS) {
     updateFastSensors(nowMs);
   }
+}
+
+void SensorManager::updateBackground() {
+  const uint32_t nowMs = millis();
   if (lastDhtReadMs_ == 0 || nowMs - lastDhtReadMs_ >= NodeConfig::DHT_INTERVAL_MS) {
     updateDht(nowMs);
   }

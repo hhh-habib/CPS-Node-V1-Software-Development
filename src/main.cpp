@@ -51,11 +51,19 @@ void setup() {
 }
 
 void loop() {
-  sensors.update();
+  sensors.updateFast();
   safety.update(sensors.snapshot());
   network.update();
   radio.update();
   telemetry.update();
+  communication.update();
+  // DHT22 is an existing bounded library read. Service communication around it,
+  // and evaluate new temperature validity before the next HTTP/TFT presentation.
+  sensors.updateBackground();
+  sensors.updateFast();
+  safety.update(sensors.snapshot());
+  network.update();
+  radio.update();
   communication.update();
   display.update(sensors.snapshot(), radio, safety, network);
   logStatus();

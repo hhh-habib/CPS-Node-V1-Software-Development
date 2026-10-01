@@ -17,6 +17,9 @@ constexpr uint8_t AP_SUBNET[4] = {255, 255, 255, 0};
 constexpr uint8_t AP_WIFI_CHANNEL = 1;
 constexpr char HOSTNAME[] = "node-v1";
 constexpr uint32_t WIFI_RETRY_INTERVAL_MS = 15000;
+// Candidate timings match the read-only coordinator policy; retry pacing is unchanged.
+constexpr uint32_t WIFI_CANDIDATE_TIMEOUT_MS = 20000;
+constexpr uint32_t WIFI_CANDIDATE_CONFIRM_MS = 3000;
 
 constexpr uint32_t FAST_SENSOR_INTERVAL_MS = 100;
 constexpr uint32_t DHT_INTERVAL_MS = 2500;
@@ -38,12 +41,15 @@ constexpr uint32_t NRF_SPI_SPEED_HZ = 4000000;
 constexpr uint8_t NRF_RETRY_DELAY = 5;
 constexpr uint8_t NRF_RETRY_COUNT = 8;
 constexpr uint32_t NRF_PEER_STALE_MS = 5000;
+constexpr uint32_t NRF_INIT_RETRY_INTERVAL_MS = 5000;
+constexpr uint32_t NRF_HEALTH_INTERVAL_MS = 1000;
 constexpr uint8_t NRF_PROTOCOL_VERSION = 1;
 constexpr uint8_t NRF_NODE_ADDRESS[5] = {'N', 'V', '1', '0', '1'};
 constexpr uint8_t NRF_PIKU_ADDRESS[5] = {'P', '2', '1', 'R', 'A'};
 
 constexpr uint32_t TELEMETRY_INTERVAL_MS = 250;
 constexpr uint32_t DISPLAY_INTERVAL_MS = 400;
+constexpr uint32_t DISPLAY_PAGE_INTERVAL_MS = 5000;
 constexpr uint32_t SERIAL_LOG_INTERVAL_MS = 3000;
 constexpr uint32_t TELEMETRY_STALE_MS = 2000;
 constexpr uint32_t NODE_OFFLINE_MS = 4500;

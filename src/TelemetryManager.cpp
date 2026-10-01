@@ -69,6 +69,17 @@ String TelemetryManager::buildJson(const CommunicationStats& communication) cons
   json += ",\"rx_packets\":" + String(radio.rxPackets);
   json += ",\"tx_success\":" + String(radio.txSuccess);
   json += ",\"tx_failure\":" + String(radio.txFailure);
+  json += ",\"init_attempts\":" + String(radio.initAttempts);
+  json += ",\"init_failures\":" + String(radio.initFailures);
+  json += ",\"consecutive_init_failures\":" + String(radio.consecutiveInitFailures);
+  json += ",\"recoveries\":" + String(radio.recoveries);
+  json += ",\"hardware_errors\":" + String(radio.hardwareErrors);
+  json += ",\"invalid_rx_packets\":" + String(radio.invalidRxPackets);
+  json += ",\"last_error\":" + jsonString(radio_.lastError());
+  json += ",\"init_retry_interval_ms\":" + String(NodeConfig::NRF_INIT_RETRY_INTERVAL_MS);
+  json += ",\"last_init_attempt_age_ms\":" + String(nowMs - radio.lastInitAttemptMs);
+  json += ",\"heartbeat_ever_seen\":" + String(radio.heartbeatEverSeen ? "true" : "false");
+  json += ",\"last_heartbeat_age_ms\":" + (radio.heartbeatEverSeen ? String(nowMs - radio.lastHeartbeatMs) : "null");
   json += ",\"last_rx_age_ms\":" + ageJson(radio.lastRxMs, nowMs);
   json += ",\"last_tx_age_ms\":" + ageJson(radio.lastTxMs, nowMs);
   json += ",\"peer\":" + jsonString(radio_.peerStateName());
@@ -96,6 +107,7 @@ String TelemetryManager::buildJson(const CommunicationStats& communication) cons
   json += ",\"wifi\":{";
   json += "\"ap\":{";
   json += "\"ssid\":" + jsonString(NodeConfig::AP_SSID);
+  json += ",\"active\":" + String(network_.apActive() ? "true" : "false");
   json += ",\"ip\":" + jsonString(network_.apIp());
   json += ",\"clients\":" + String(network_.apClients()) + "}";
   json += ",\"sta\":{";
@@ -107,6 +119,11 @@ String TelemetryManager::buildJson(const CommunicationStats& communication) cons
   json += ",\"rssi\":" + String(network_.rssi());
   json += ",\"channel\":" + String(network_.channel());
   json += ",\"quality_pct\":" + String(network_.linkQualityPercent());
+  json += ",\"candidate_active\":" + String(network_.candidateActive() ? "true" : "false");
+  json += ",\"lkg_available\":" + String(network_.lastKnownGoodAvailable() ? "true" : "false");
+  json += ",\"reconnect_enabled\":" + String(network_.reconnectEnabled() ? "true" : "false");
+  json += ",\"association_attempts\":" + String(network_.reconnectCount());
+  json += ",\"last_error\":" + jsonString(network_.lastError());
   json += ",\"quality\":" + jsonString(network_.linkQualityLabel()) + "}";
   json += ",\"hostname\":" + jsonString(NodeConfig::HOSTNAME);
   json += ",\"mdns_active\":" + String(network_.mdnsActive() ? "true" : "false");

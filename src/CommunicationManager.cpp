@@ -62,6 +62,10 @@ void CommunicationManager::handleWifiConnect() {
 void CommunicationManager::handleWifiDisconnect(bool forget) {
   ++stats_.wifiRequests;
   network_.disconnectSta(forget);
+  if (forget && String(network_.lastError()) == "FORGET_SAVE_FAILED") {
+    sendApiError(500, "forget_save_failed");
+    return;
+  }
   server_.send(200, "application/json", forget
       ? "{\"ok\":true,\"status\":\"FORGOTTEN\"}"
       : "{\"ok\":true,\"status\":\"DISCONNECTED\"}");
