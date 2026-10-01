@@ -1,3 +1,22 @@
+# HISTORICAL PRE-nRF HARDWARE VALIDATION
+
+**This is an earlier SG90/HC-SR04 hardware revision, not the current Stage 5A
+configuration or its physical release test.** SG90 and HC-SR04 are now retired;
+GPIO14/15 belong to nRF CE/CSN and GPIO16 is free/reserved.
+
+The current authoritative interface is
+[Hardware Interface and Pin Map](docs/HARDWARE_INTERFACE_AND_PINMAP.md).
+The current release evidence is
+[Stage 5A Physical Validation](docs/STAGE5A_PHYSICAL_VALIDATION.md), reporting
+owner-supervised functional PASS on 2026-10-02 for executable `8f693994`.
+
+The original validation, measurements, migration rules and future goals below
+are preserved as historical evidence. References below to “current,” “final,”
+“authoritative,” or “frozen” apply to that earlier revision only. They do not
+override the current interface or restore the retired devices.
+
+---
+
 # CPS Node V1 — Final Hardware Validation & Pin Map
 
 ## Project

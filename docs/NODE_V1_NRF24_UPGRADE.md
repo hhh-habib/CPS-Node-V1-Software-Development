@@ -1,5 +1,32 @@
 # CPS Node V1 nRF24 Upgrade
 
+## Release status — migration complete
+
+Stage 5A executable `8f6939949cfb0ee3c0feb9319f0e6a2dd87de42b` is frozen and
+owner-reported physically validated on 2026-10-02. The migration checkpoint is
+`1dbbaba20d074598492d59f8d1ec5b1987184e86`.
+
+The original migration record below is preserved. Its one-shot initialization
+description and unverified physical checklist describe that earlier checkpoint.
+Stage 5A adds paced initialization recovery/runtime health checks, honest local
+READY versus peer freshness, live TFT STA/AP information, candidate/LKG Wi-Fi,
+and HTTP/radio service around slower DHT work. Its fixed GPIO and RF packet
+contract remain as described below.
+
+The owner reports local READY, peer ONLINE on both dashboards and reboot
+reacquisition after replacing two defective nRF jumper wires on PIKU 2.1 Rev A.
+Software hardening alone did not fix that physical fault. No measured RF latency,
+loss, range or reliability claim is added.
+
+Current details: [Software Architecture](../SOFTWARE_ARCHITECTURE.md),
+[Communication Architecture](COMMUNICATION_ARCHITECTURE.md),
+[Hardware Interface](HARDWARE_INTERFACE_AND_PINMAP.md),
+[Testing Overview](TESTING_AND_VALIDATION.md), and
+[Physical Validation](STAGE5A_PHYSICAL_VALIDATION.md).
+Standalone coordinator Manual driving remains future Stage 5B work.
+
+## Original migration record
+
 ## Scope and role
 
 The September 8 demo reformation removes the physically retired SG90 and HC-SR04 from production firmware. CPS Node V1 is now a fixed environmental sensing, safety, local-display, HTTP/Wi-Fi, and nRF24 communication node. Historical bring-up and validation records for the earlier directional hardware remain unchanged.

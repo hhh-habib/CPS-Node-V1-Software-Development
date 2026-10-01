@@ -1,5 +1,13 @@
 # Stage 5A standalone hardening - software verification
 
+> **Historical software checkpoint, 2026-10-01.** The physical status and local
+> main/release statements below describe that mission at its completion. The
+> resulting executable is `8f6939949cfb0ee3c0feb9319f0e6a2dd87de42b`. On 2026-10-02
+> the owner reported supervised physical functional PASS; see
+> [Stage 5A Physical Validation](STAGE5A_PHYSICAL_VALIDATION.md) and
+> [Testing and Validation](TESTING_AND_VALIDATION.md). This notice does not
+> retroactively turn the original software verification into a hardware test.
+
 Date: 2026-10-01 (Asia/Dhaka). Outcome: **SOFTWARE-READY PHYSICAL TEST CANDIDATE**.
 Physical outcome: **UNVERIFIED**. No hardware upload, push, merge, release tag,
 coordinator integration, robot change, or combined dashboard work was performed.
