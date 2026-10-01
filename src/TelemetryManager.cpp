@@ -3,10 +3,10 @@
 #include "NodeConfig.h"
 
 TelemetryManager::TelemetryManager(const SensorManager& sensors,
-                                   const RadarManager& radar,
+                                   const RadioManager& radio,
                                    const SafetyManager& safety,
                                    const NetworkManager& network)
-    : sensors_(sensors), radar_(radar), safety_(safety), network_(network) {}
+    : sensors_(sensors), radio_(radio), safety_(safety), network_(network) {}
 
 void TelemetryManager::begin() {
   sequence_ = 1;
@@ -27,12 +27,15 @@ uint32_t TelemetryManager::frameAgeMs() const { return millis() - frameGenerated
 String TelemetryManager::buildJson(const CommunicationStats& communication) const {
   const uint32_t nowMs = millis();
   const SensorSnapshot& sensor = sensors_.snapshot();
-  const RadarSnapshot& radar = radar_.snapshot();
+  const RadioSnapshot& radio = radio_.snapshot();
   String json;
-  json.reserve(5600);
+  json.reserve(4300);
 
-  json = "{\"node_id\":" + jsonString(NodeConfig::NODE_ID);
+  json = "{\"schema_version\":" + jsonString(NodeConfig::TELEMETRY_SCHEMA_VERSION);
+  json += ",\"node_id\":" + jsonString(NodeConfig::NODE_ID);
   json += ",\"node_name\":" + jsonString(NodeConfig::NODE_NAME);
+  json += ",\"node_role\":" + jsonString(NodeConfig::NODE_ROLE);
+  json += ",\"capabilities\":{\"environment\":true,\"safety\":true,\"wifi\":true,\"nrf24\":true,\"tft\":true,\"radar\":false}";
   json += ",\"seq\":" + String(sequence_);
   json += ",\"uptime_ms\":" + String(nowMs);
   json += ",\"frame_age_ms\":" + String(nowMs - frameGeneratedMs_);
@@ -55,37 +58,34 @@ String TelemetryManager::buildJson(const CommunicationStats& communication) cons
   json += ",\"gas\":" + ageJson(sensor.gasUpdatedMs, nowMs);
   json += ",\"flame\":" + ageJson(sensor.flameUpdatedMs, nowMs) + "}}";
 
-  json += ",\"radar\":{";
-  json += "\"mode\":" + jsonString(radar_.modeName());
-  json += ",\"running\":" + String(radar.running ? "true" : "false");
-  json += ",\"servo_ready\":" + String(radar.servoReady ? "true" : "false");
-  json += ",\"angle\":" + String(radar.angle);
-  json += ",\"sample_angle\":" + String(radar.sampleAngle);
-  json += ",\"direction\":" + jsonString(radar_.directionName());
-  json += ",\"distance_cm\":" + jsonFloat(radar.distanceCm, 1);
-  json += ",\"distance_valid\":" + String(radar.distanceValid ? "true" : "false");
-  json += ",\"ultrasonic_status\":" + jsonString(radar_.ultrasonicStatusName());
-  json += ",\"sample_seq\":" + String(radar.sampleSequence);
-  json += ",\"sample_age_ms\":" + ageJson(radar.sampleUpdatedMs, nowMs);
-  json += ",\"max_range_cm\":" + String(NodeConfig::RADAR_MAX_DISTANCE_CM, 0);
-  json += ",\"dot_persistence_ms\":" + String(NodeConfig::RADAR_DOT_PERSISTENCE_MS);
-  json += ",\"detections\":[";
-  bool firstDetection = true;
-  for (size_t i = 0; i < radar_.detectionCount(); ++i) {
-    const RadarDetection& detection = radar_.detectionAt(i);
-    const uint32_t age = nowMs - detection.measuredMs;
-    if (age > NodeConfig::RADAR_DOT_PERSISTENCE_MS) continue;
-    if (!firstDetection) json += ',';
-    firstDetection = false;
-    json += '[';
-    json += String(detection.angle);
-    json += ',';
-    json += String(detection.distanceCm, 1);
-    json += ',';
-    json += String(age);
-    json += ']';
-  }
-  json += "]}";
+  json += ",\"nrf24\":{";
+  json += "\"hardware\":" + jsonString(radio_.hardwareStateName());
+  json += ",\"initialized\":" + String(radio.initialized ? "true" : "false");
+  json += ",\"chip_detected\":" + String(radio.chipDetected ? "true" : "false");
+  json += ",\"listening\":" + String(radio.listening ? "true" : "false");
+  json += ",\"channel\":" + String(radio.channel);
+  json += ",\"data_rate\":" + jsonString(radio_.dataRateName());
+  json += ",\"pa_level\":" + jsonString(radio_.paLevelName());
+  json += ",\"rx_packets\":" + String(radio.rxPackets);
+  json += ",\"tx_success\":" + String(radio.txSuccess);
+  json += ",\"tx_failure\":" + String(radio.txFailure);
+  json += ",\"init_attempts\":" + String(radio.initAttempts);
+  json += ",\"init_failures\":" + String(radio.initFailures);
+  json += ",\"consecutive_init_failures\":" + String(radio.consecutiveInitFailures);
+  json += ",\"recoveries\":" + String(radio.recoveries);
+  json += ",\"hardware_errors\":" + String(radio.hardwareErrors);
+  json += ",\"invalid_rx_packets\":" + String(radio.invalidRxPackets);
+  json += ",\"last_error\":" + jsonString(radio_.lastError());
+  json += ",\"init_retry_interval_ms\":" + String(NodeConfig::NRF_INIT_RETRY_INTERVAL_MS);
+  json += ",\"last_init_attempt_age_ms\":" + String(nowMs - radio.lastInitAttemptMs);
+  json += ",\"heartbeat_ever_seen\":" + String(radio.heartbeatEverSeen ? "true" : "false");
+  json += ",\"last_heartbeat_age_ms\":" + (radio.heartbeatEverSeen ? String(nowMs - radio.lastHeartbeatMs) : "null");
+  json += ",\"last_rx_age_ms\":" + ageJson(radio.lastRxMs, nowMs);
+  json += ",\"last_tx_age_ms\":" + ageJson(radio.lastTxMs, nowMs);
+  json += ",\"peer\":" + jsonString(radio_.peerStateName());
+  json += ",\"peer_ever_seen\":" + String(radio.peerEverSeen ? "true" : "false");
+  json += ",\"last_packet_type\":" + jsonString(radio_.lastPacketTypeName());
+  json += ",\"last_source\":" + jsonString(radio_.lastSourceName()) + "}";
 
   json += ",\"alarm\":{";
   json += "\"active\":" + String(safety_.alarmActive() ? "true" : "false");
@@ -107,6 +107,7 @@ String TelemetryManager::buildJson(const CommunicationStats& communication) cons
   json += ",\"wifi\":{";
   json += "\"ap\":{";
   json += "\"ssid\":" + jsonString(NodeConfig::AP_SSID);
+  json += ",\"active\":" + String(network_.apActive() ? "true" : "false");
   json += ",\"ip\":" + jsonString(network_.apIp());
   json += ",\"clients\":" + String(network_.apClients()) + "}";
   json += ",\"sta\":{";
@@ -118,6 +119,11 @@ String TelemetryManager::buildJson(const CommunicationStats& communication) cons
   json += ",\"rssi\":" + String(network_.rssi());
   json += ",\"channel\":" + String(network_.channel());
   json += ",\"quality_pct\":" + String(network_.linkQualityPercent());
+  json += ",\"candidate_active\":" + String(network_.candidateActive() ? "true" : "false");
+  json += ",\"lkg_available\":" + String(network_.lastKnownGoodAvailable() ? "true" : "false");
+  json += ",\"reconnect_enabled\":" + String(network_.reconnectEnabled() ? "true" : "false");
+  json += ",\"association_attempts\":" + String(network_.reconnectCount());
+  json += ",\"last_error\":" + jsonString(network_.lastError());
   json += ",\"quality\":" + jsonString(network_.linkQualityLabel()) + "}";
   json += ",\"hostname\":" + jsonString(NodeConfig::HOSTNAME);
   json += ",\"mdns_active\":" + String(network_.mdnsActive() ? "true" : "false");
@@ -134,17 +140,8 @@ String TelemetryManager::buildJson(const CommunicationStats& communication) cons
   json += ",\"communication\":{";
   json += "\"telemetry_hz\":" + String(1000.0f / NodeConfig::TELEMETRY_INTERVAL_MS, 1);
   json += ",\"frames_served\":" + String(communication.telemetryFramesServed);
-  json += ",\"commands_received\":" + String(communication.commandsReceived);
-  json += ",\"last_command_id\":" + String(communication.lastCommandId);
-  json += ",\"last_command\":" + jsonString(communication.lastCommand);
-  json += ",\"last_ack\":" + jsonString(communication.lastCommandAck);
-  json += ",\"last_command_age_ms\":" + ageJson(communication.lastCommandReceivedMs, nowMs);
-  json += ",\"last_command_apply_latency_ms\":";
-  if (communication.lastCommandAppliedMs != 0 && communication.lastCommandAck.startsWith("APPLIED")) {
-    json += String(communication.lastCommandAppliedMs - communication.lastCommandReceivedMs);
-  } else {
-    json += "null";
-  }
+  json += ",\"ping_requests\":" + String(communication.pingRequests);
+  json += ",\"wifi_requests\":" + String(communication.wifiRequests);
   json += ",\"api_errors\":" + String(communication.apiErrors) + "}}";
   return json;
 }

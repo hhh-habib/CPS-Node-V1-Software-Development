@@ -1,5 +1,19 @@
 # Node V1 Software Engineering Audit for Research Paper
 
+> **HISTORICAL PRE-nRF SOFTWARE AUDIT.** This analysis describes the earlier
+> SG90/HC-SR04 implementation, its old APIs, networking policy and paper-facing
+> interpretation. References to current/production behavior and source files
+> below apply to that revision, not Stage 5A. The analysis and research history
+> are preserved; this notice adds no novelty or performance claim.
+>
+> SG90/HC-SR04 are retired. Current implementation and interfaces are documented
+> in [Software Architecture](../SOFTWARE_ARCHITECTURE.md),
+> [Communication Architecture](COMMUNICATION_ARCHITECTURE.md), [API](API.md), and
+> [Hardware Interface](HARDWARE_INTERFACE_AND_PINMAP.md). Current evidence is the
+> [2026-10-02 owner physical report](STAGE5A_PHYSICAL_VALIDATION.md) and
+> [Testing Overview](TESTING_AND_VALIDATION.md); this historical audit is not
+> evidence of measured Stage 5A performance or current coordinator functionality.
+
 ## 1. Executive Summary
 
 Node V1 is an implemented ESP32-S3 cyber-physical sensing and command endpoint, not a generic monolithic IoT sketch and not a mobile robot. The production firmware acquires DHT22 temperature/humidity, MQ-2 raw ADC data, and an active-low digital flame input; controls an SG90-mounted HC-SR04 observation head; evaluates centralized alarm causes; exposes structured JSON telemetry and a reverse radar-command channel over a local HTTP server; maintains simultaneous SoftAP and station operation; and presents state on both an embedded browser dashboard and a local ST7735S TFT.

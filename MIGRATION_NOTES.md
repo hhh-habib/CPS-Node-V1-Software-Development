@@ -1,3 +1,30 @@
+# Migration status — Stage 5A complete
+
+The original specification below preserves the PIKU-derived migration rationale
+and earlier SG90/HC-SR04 requirements. It is historical, not the current firmware
+or pin-map authority; all older “current,” command and scanning descriptions
+below refer to that original scope.
+
+| Progression | Current status |
+|---|---|
+| Environmental node with SG90/HC-SR04 directional experiment | Historical implementation/validation retained |
+| nRF migration | Complete; servo/ultrasonic/head APIs retired; GPIO14/15 CE/CSN and GPIO16 free/reserved; checkpoint `1dbbaba20d074598492d59f8d1ec5b1987184e86` |
+| Stage 5A hardening | Frozen executable `8f6939949cfb0ee3c0feb9319f0e6a2dd87de42b`; bounded radio recovery, live network display, candidate/LKG Wi-Fi and communication-responsive scheduling |
+| Physical functional validation | Owner-reported supervised PASS on 2026-10-02; not a Codex hardware test |
+| Coordinator integration | Stage 5B future work; no final Manual robot driving or `/cps` in standalone |
+
+The initial RF failure was traced by the owner to two defective PIKU nRF jumper
+wires; replacing them restored mutual peer visibility and reboot reacquisition.
+It was not identified as a Node V1 firmware/protocol defect.
+
+Use [README](README.md), [Software Architecture](SOFTWARE_ARCHITECTURE.md),
+[Current Interface](docs/HARDWARE_INTERFACE_AND_PINMAP.md),
+[nRF Upgrade](docs/NODE_V1_NRF24_UPGRADE.md), and
+[Physical Validation](docs/STAGE5A_PHYSICAL_VALIDATION.md) for the released system.
+The migration rationale beneath this notice is retained unchanged.
+
+---
+
 # ESP32-S3 Wireless Environmental Telemetry and Command System
 
 ## Firmware Migration and Development Specification
